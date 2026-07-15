@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>The Hidden Rainbow</title>
+<script data-goatcounter="https://steffenhuck.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Nunito:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --red:#FF6B6B; --orange:#FFA94D; --yellow:#FFD43B; --green:#69DB7C; --blue:#4DABF7;
+    --ink:#4a4458;
+    --paper:#ffffff;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{
+    min-height:100vh;
+    font-family:'Nunito',sans-serif;
+    color:var(--ink);
+    background:linear-gradient(160deg,#eaf4ff 0%,#fdf3ff 45%,#fff6e9 100%);
+    display:flex; flex-direction:column; align-items:center;
+    overflow-x:hidden;
+  }
+  h1,h2,.btn{font-family:'Fredoka',sans-serif;}
+
+  /* ---------- layout ---------- */
+  #game{
+    display:none;
+    flex-direction:column; align-items:center;
+    width:100%; max-width:560px; padding:10px 12px 4px;
+  }
+  #hud{
+    width:100%; display:flex; justify-content:space-between; align-items:baseline;
+    padding:2px 6px 8px; font-size:15px;
+  }
+  #hud .val{font-family:'Fredoka',sans-serif; font-size:20px;}
+  #canvasWrap{
+    position:relative; width:100%;
+  }
+  canvas#sky{
+    display:block; width:100%; height:auto;
+    background:var(--paper);
+    border-radius:18px;
+    box-shadow:0 10px 30px rgba(120,110,160,.18);
+    touch-action:none;
+    cursor:crosshair;
+  }
+  #palette{
+    display:flex; gap:14px; justify-content:center; align-items:center;
+    padding:16px 0 10px;
+  }
+  .swatch{
+    width:52px; height:52px; border-radius:50%;
+    border:none; cursor:pointer;
+    box-shadow:0 4px 10px rgba(120,110,160,.25), inset 0 -4px 8px rgba(0,0,0,.08);
+    transition:transform .15s ease, box-shadow .15s ease;
+    position:relative;
+  }
+  .swatch:active{transform:scale(.92);}
+  .swatch.sel{
+    transform:scale(1.18);
+    box-shadow:0 6px 14px rgba(120,110,160,.35), 0 0 0 4px #fff, 0 0 0 7px rgba(120,110,160,.35);
+  }
+  #hint{font-size:14px; opacity:.65; padding:2px 0 8px; font-style:italic; min-height:20px; text-align:center;}
+
+  /* ---------- overlays ---------- */
+  .overlay{
+    position:fixed; inset:0; z-index:20;
+    display:flex; flex-direction:column; align-items:center;
+    text-align:center; padding:24px;
+    background:linear-gradient(160deg,#eaf4ffee 0%,#fdf3ffee 45%,#fff6e9ee 100%);
+    backdrop-filter:blur(4px);
+    overflow-y:auto;
+  }
+  .overlay > :first-child{margin-top:auto;}
+  .overlay > :last-child{margin-bottom:auto;}
+  .card{
+    background:#ffffffdd; border-radius:26px; padding:24px 28px;
+    box-shadow:0 16px 44px rgba(120,110,160,.22);
+    max-width:420px; width:100%;
+  }
+  .card h1{margin:8px 0 4px; font-size:34px; font-weight:600;}
+  .card h2{margin:6px 0 2px; font-size:28px; font-weight:600;}
+  .card p{font-size:16px; line-height:1.5; margin:10px 0;}
+  .btn{
+    margin-top:14px;
+    font-size:22px; font-weight:600; color:#fff;
+    background:linear-gradient(135deg,#7ac0ff,#b48bfa);
+    border:none; border-radius:999px; padding:14px 46px; cursor:pointer;
+    box-shadow:0 8px 20px rgba(140,120,220,.35);
+    transition:transform .15s ease;
+  }
+  .btn:active{transform:scale(.95);}
+  .card p.dedication{
+    font-family:'Fredoka',sans-serif; font-weight:500;
+    font-size:19px; margin:28px 0 2px; color:var(--ink);
+  }
+  .dedication .d1{color:var(--red);}
+  .dedication .d2{color:var(--green);}
+  .dedication .d3{color:var(--blue);}
+  .btn.warn{
+    background:linear-gradient(135deg,#ff6b6b,#e03131);
+    box-shadow:0 8px 20px rgba(224,49,49,.35);
+  }
+  .mini-rainbow{width:130px; height:70px; margin:0 auto;}
+  #endStats{font-family:'Fredoka',sans-serif; font-size:20px; margin:6px 0 0;}
+  #endStats span{font-size:26px;}
+
+  /* ---------- floaters ---------- */
+  .float{
+    position:absolute; z-index:10; pointer-events:none;
+    font-family:'Fredoka',sans-serif; font-size:22px; font-weight:600;
+    transform:translate(-50%,-50%);
+    animation:rise 1.1s ease-out forwards;
+  }
+  @keyframes rise{
+    0%{opacity:0; margin-top:0;}
+    15%{opacity:1;}
+    100%{opacity:0; margin-top:-60px;}
+  }
+  .sparkle{
+    position:absolute; pointer-events:none; z-index:12;
+    animation:spark 2.6s ease-in-out forwards;
+    font-size:20px;
+  }
+  @keyframes spark{
+    0%{opacity:0; transform:translateY(10px) scale(.5);}
+    25%{opacity:1;}
+    100%{opacity:0; transform:translateY(-90px) scale(1.15) rotate(25deg);}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .float,.sparkle{animation:none; opacity:0;}
+    .btn,.swatch{transition:none;}
+  }
+
+  footer{
+    padding:18px 0 22px; font-size:14px;
+  }
+  footer a{color:var(--ink); font-style:italic; text-decoration:none; opacity:.6;}
+  footer a:hover{opacity:1;}
+</style>
+</head>
+<body>
+
+<!-- ===== landing ===== -->
+<div class="overlay" id="landing">
+  <div class="card">
+    <svg class="mini-rainbow" viewBox="0 0 150 80">
+      <g fill="none" stroke-width="9" stroke-linecap="round">
+        <path d="M18 78 A57 57 0 0 1 132 78" stroke="#FF6B6B"/>
+        <path d="M27 78 A48 48 0 0 1 123 78" stroke="#FFA94D"/>
+        <path d="M36 78 A39 39 0 0 1 114 78" stroke="#FFD43B"/>
+        <path d="M45 78 A30 30 0 0 1 105 78" stroke="#69DB7C"/>
+        <path d="M54 78 A21 21 0 0 1 96 78" stroke="#4DABF7"/>
+      </g>
+    </svg>
+    <h1>The Hidden Rainbow</h1>
+    <p>A rainbow is hiding in the white sky. It may be a normal rainbow like the one above — or one where the colours swapped places.</p>
+    <p>Pick a colour. Touch where you think it hides.<br>
+    If you're right, a splash of paint appears — and your splashes grow bigger and bigger! If you're wrong but still found a bit of the rainbow, a smaller splash of paint is added to the rainbow.</p>
+    <p><strong>Paint the whole rainbow in as few touches as you can.</strong></p>
+    <button class="btn" id="playBtn">Play</button>
+    <!-- adult mode parked for now; to revive, uncomment:
+    <br><button class="btn warn" id="adultBtn">Play the adult version</button>
+    -->
+    <p class="dedication">For <span class="d1">Ylvi</span>, <span class="d2">Elmo</span> and <span class="d3">Nevi</span></p>
+  </div>
+  <footer><a href="https://steffenhuck.github.io/">steffen huck</a></footer>
+</div>
+
+<!-- ===== ending ===== -->
+<div class="overlay" id="ending" style="display:none;">
+  <div class="card">
+    <h2>You painted the rainbow! 🌈</h2>
+    <p id="endStats"></p>
+    <button class="btn" id="againBtn">Play again</button>
+  </div>
+</div>
+
+<!-- ===== game ===== -->
+<div id="game">
+  <div id="hud">
+    <div>touches <span class="val" id="touches">0</span></div>
+    <div>score <span class="val" id="score">0</span></div>
+  </div>
+  <div id="canvasWrap">
+    <canvas id="sky"></canvas>
+  </div>
+  <div id="palette"></div>
+  <div id="hint">pick a colour, then touch the sky</div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  const TAU = Math.PI*2;
+  const COLORS = [
+    {name:'red',    hex:'#FF6B6B'},
+    {name:'orange', hex:'#FFA94D'},
+    {name:'yellow', hex:'#FFD43B'},
+    {name:'green',  hex:'#69DB7C'},
+    {name:'blue',   hex:'#4DABF7'}
+  ];
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- dom ----------
+  const canvas = document.getElementById('sky');
+  const ctx = canvas.getContext('2d');
+  const wrap = document.getElementById('canvasWrap');
+  const paletteEl = document.getElementById('palette');
+  const hintEl = document.getElementById('hint');
+  const touchesEl = document.getElementById('touches');
+  const scoreEl = document.getElementById('score');
+  const landing = document.getElementById('landing');
+  const ending = document.getElementById('ending');
+  const gameEl = document.getElementById('game');
+
+  // ---------- canvas sizing ----------
+  let S = 520;                 // logical square size in css px
+  let DPR = Math.min(window.devicePixelRatio||1, 2);
+  const paint = document.createElement('canvas');   // accumulated splashes
+  const pctx = paint.getContext('2d');
+  const bloom = document.createElement('canvas');   // full rainbow for ending
+  const bctx = bloom.getContext('2d');
+
+  function sizeCanvases(){
+    S = Math.min(window.innerWidth-24, 520);
+    for(const c of [canvas, paint, bloom]){
+      c.width = Math.round(S*DPR); c.height = Math.round(S*DPR);
+    }
+    canvas.style.width = S+'px'; canvas.style.height = S+'px';
+    for(const c of [ctx, pctx, bctx]){
+      c.setTransform(DPR,0,0,DPR,0,0);
+    }
+  }
+
+  // ---------- game state ----------
+  // two calibrated modes: kid (fast, generous) and adult (tiny paint, deliberate)
+  const MODES = {
+    kid: {
+      NB:28, covT:0.45, binT:0.6, hitsRule:2,
+      half:[0.8,3,7,12,18,26], nBase:8, nPer:12,
+      touchR:[0.3,0.45], touchPad:0.12, blobR:[0.22,0.42], radial:[0.25,0.75],
+      curves:0, nbProb:0,
+      bonus: g => Math.max(5, 24 - 3*g),
+      fanfare: t => Math.max(10, 60 - 3*t)
+    },
+    adult: {
+      NB:80, covT:0.6, binT:0.85, hitsRule:Infinity,
+      half:[0.36,1.07,2.14,3.57,5.36,7.14], nBase:4, nPer:4,
+      touchR:[0.14,0.22], touchPad:0.06, blobR:[0.10,0.20], radial:[0.2,0.8],
+      curves:1, nbProb:0.15,
+      bonus: g => Math.max(5, 30 - 2*g),
+      fanfare: t => Math.max(10, 90 - 3*t)
+    }
+  };
+  let mode = MODES.kid;
+
+  let R = null;            // rainbow geometry
+  let samples = [];        // [band] -> array of {x,y,cov}
+  let discs = [];          // [band] -> array of {x,y,r} painted discs (for coverage)
+  let flooded = [false,false,false,false,false];
+  let floodMsg = null;
+  let binsOcc = [];        // [band] -> Set of occupied angular bins
+  let correctHits = [0,0,0,0,0];  // correct touches per band
+  let paintBins = [];      // [band] -> Set of angular bins actually painted
+
+  function addDisc(band, x, y, r){
+    discs[band].push({x, y, r});
+    const rel = ((Math.atan2(y-R.cy, x-R.cx) - R.a0) % TAU + TAU) % TAU;
+    paintBins[band].add(Math.min(mode.NB-1, Math.floor(rel/R.span*mode.NB)));
+  }
+  let selected = 0;
+  let touches = 0, score = 0, streak = 0, corrects = 0;
+  let over = false, bloomAlpha = 0;
+  let lastFloodTouch = 0;          // touch count at the previous flood
+  let lastTouch = {x:0, y:0};      // where to show flood bonuses
+
+  // ---------- helpers ----------
+  const rand = (a,b)=> a + Math.random()*(b-a);
+  const randi = n => Math.floor(Math.random()*n);
+
+  function angleIn(a, a0, span){
+    let d = ((a - a0) % TAU + TAU) % TAU;
+    return d <= span;
+  }
+
+  function bandAt(x,y){
+    const dx = x-R.cx, dy = y-R.cy;
+    const d = Math.hypot(dx,dy);
+    if(d < R.r0 || d >= R.r0 + 5*R.w) return -1;
+    if(!R.full && !angleIn(Math.atan2(dy,dx), R.a0, R.span)) return -1;
+    return Math.floor((d - R.r0)/R.w);
+  }
+
+  // ---------- rainbow generation ----------
+  function makeRainbow(){
+    const N = 64, minPts = 60, maxTotal = 0.72*N*N;
+    const full = Math.random() < 0.25;   // decide type up front so arcs aren't crowded out
+    for(let attempt=0; attempt<1500; attempt++){
+      const w  = S*rand(0.055, 0.10);
+      const r0 = S*rand(0.20, 0.85);
+      const cx = S*rand(-0.5, 1.5);
+      const cy = S*rand(-0.5, 1.5);
+      const a0 = rand(0, TAU);
+      const span = full ? TAU : rand(Math.PI*0.65, Math.PI*1.6);
+      R = {cx, cy, r0, w, full, a0, span, perm: shuffle([0,1,2,3,4])};
+      // arcs must only ever end at the edges of the square:
+      // both radial end caps have to lie entirely outside the canvas
+      if(!full){
+        let capInside = false;
+        for(const a of [a0, a0+span]){
+          for(let k=0;k<=24;k++){
+            const r = r0 + 5*w*k/24;
+            const x = cx + Math.cos(a)*r, y = cy + Math.sin(a)*r;
+            if(x>=-2 && x<=S+2 && y>=-2 && y<=S+2){ capInside = true; break; }
+          }
+          if(capInside) break;
+        }
+        if(capInside) continue;
+      }
+      // validate on a grid
+      const pts = [[],[],[],[],[]];
+      let total = 0;
+      const step = S/N;
+      for(let i=0;i<N;i++) for(let j=0;j<N;j++){
+        const x = (i+0.5)*step, y = (j+0.5)*step;
+        const b = bandAt(x,y);
+        if(b>=0){ pts[b].push({x,y,cov:false}); total++; }
+      }
+      if(total <= maxTotal && pts.every(a=>a.length>=minPts)){
+        finishSamples(pts);
+        return;
+      }
+    }
+    // fallback: classic arc with centre below the canvas — end caps outside the square
+    const w = S*0.09, r0 = S*0.35;
+    R = {cx:S*0.5, cy:S*1.15, r0, w, full:false, a0:Math.PI, span:Math.PI, perm:shuffle([0,1,2,3,4])};
+    const pts = [[],[],[],[],[]];
+    const step = S/64;
+    for(let i=0;i<64;i++) for(let j=0;j<64;j++){
+      const x=(i+0.5)*step, y=(j+0.5)*step, b=bandAt(x,y);
+      if(b>=0) pts[b].push({x,y,cov:false});
+    }
+    finishSamples(pts);
+  }
+
+  // keep 240 sample points per band and assign each an angular bin,
+  // so we can tell when a band has been traced along its visible length
+  function finishSamples(pts){
+    const NBINS = mode.NB;
+    samples = pts.map(a=>{ shuffle(a); return a.slice(0,240); });
+    binsOcc = samples.map(arr=>{
+      const occ = new Set();
+      for(const p of arr){
+        const rel = ((Math.atan2(p.y-R.cy, p.x-R.cx) - R.a0) % TAU + TAU) % TAU;
+        p.bin = Math.min(NBINS-1, Math.floor(rel/R.span*NBINS));
+        occ.add(p.bin);
+      }
+      return occ;
+    });
+  }
+
+  function shuffle(a){
+    for(let i=a.length-1;i>0;i--){ const j=randi(i+1); [a[i],a[j]]=[a[j],a[i]]; }
+    return a;
+  }
+
+  // ---------- painting ----------
+  function bandPath(c, band){
+    const ri = R.r0 + band*R.w, ro = ri + R.w;
+    c.beginPath();
+    if(R.full){
+      c.arc(R.cx, R.cy, ro, 0, TAU);
+      c.arc(R.cx, R.cy, ri, 0, TAU, true);
+    } else {
+      c.arc(R.cx, R.cy, ro, R.a0, R.a0+R.span);
+      c.arc(R.cx, R.cy, ri, R.a0+R.span, R.a0, true);
+      c.closePath();
+    }
+  }
+
+  function blob(c, x, y, r, hex, alpha){
+    const g = c.createRadialGradient(x,y,0, x,y,r);
+    g.addColorStop(0, hexA(hex, alpha));
+    g.addColorStop(0.55, hexA(hex, alpha*0.75));
+    g.addColorStop(1, hexA(hex, 0));
+    c.fillStyle = g;
+    c.beginPath(); c.arc(x,y,r,0,TAU); c.fill();
+  }
+
+  function hexA(hex, a){
+    const n = parseInt(hex.slice(1),16);
+    return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`;
+  }
+
+  // paint a fuzzy reveal of `band` around touch point, size by `level`
+  function reveal(band, px, py, level){
+    if(flooded[band]) { updateCoverage(); render(); return; }
+    const hex = COLORS[R.perm[band]].hex;
+    const ri = R.r0 + band*R.w, rm = ri + R.w/2;
+    const phi = Math.atan2(py-R.cy, px-R.cx);
+    // arc half-length (in units of w) per level
+    const halfLen = mode.half[level] * R.w;
+    const halfAng = halfLen / rm;
+    const clampA = a => {
+      if(R.full) return a;
+      let rel = ((a - R.a0)%TAU+TAU)%TAU;
+      return rel > R.span ? R.a0 + (rel < R.span/2 + Math.PI ? R.span : 0) : a;
+    };
+
+    pctx.save(); bandPath(pctx, band); pctx.clip();
+
+    // 1) small blob guaranteed to include the touched point
+    {
+      const d = Math.hypot(px-R.cx, py-R.cy);
+      const dc = Math.min(Math.max(d, ri+0.25*R.w), ri+0.75*R.w);
+      const jit = rand(0, 0.12*R.w), ja = rand(0,TAU);
+      const bx = R.cx + Math.cos(phi)*dc + Math.cos(ja)*jit;
+      const by = R.cy + Math.sin(phi)*dc + Math.sin(ja)*jit;
+      const need = Math.hypot(bx-px, by-py);
+      const r = Math.max(rand(mode.touchR[0], mode.touchR[1])*R.w, need + mode.touchPad*R.w);
+      blob(pctx, bx, by, r, hex, 0.7);
+      addDisc(band, bx, by, r);
+    }
+    // 2) sweep of small blobs along the band, jittered across its interior —
+    //    paint stays well inside, so band edges (and hence the bend) remain uncertain
+    const n = mode.nBase + level*mode.nPer;
+    for(let k=0;k<n;k++){
+      const a = clampA(phi + rand(-halfAng, halfAng));
+      const rr = ri + R.w*rand(mode.radial[0], mode.radial[1]);
+      const bx = R.cx + Math.cos(a)*rr, by = R.cy + Math.sin(a)*rr;
+      const r = rand(mode.blobR[0], mode.blobR[1])*R.w;
+      blob(pctx, bx, by, r, hex, rand(0.4, 0.65));
+      addDisc(band, bx, by, r);
+    }
+    // 3) adult mode: little bent curve strokes — the arc they trace is
+    //    jittered in centre and curvature, so they hint at the flow
+    //    without pinning the band
+    if(mode.curves){
+      const nc = level>=1 ? 1 + Math.floor(level/2) : 0;
+      for(let c=0;c<nc;c++){
+        const ac = clampA(phi + rand(-halfAng, halfAng));
+        const rr = ri + R.w*rand(0.25, 0.75);
+        const L = rand(1.0, 2.2)*R.w, dA = L/rr;
+        // anchor point on the true band
+        const ax = R.cx + Math.cos(ac)*rr, ay = R.cy + Math.sin(ac)*rr;
+        // jittered circle through the anchor
+        const off = rand(0.2, 0.9)*R.w, oa = rand(0,TAU);
+        const jcx = R.cx + Math.cos(oa)*off, jcy = R.cy + Math.sin(oa)*off;
+        const jr = Math.hypot(ax-jcx, ay-jcy);
+        const ja0 = Math.atan2(ay-jcy, ax-jcx);
+        const jdA = L/jr;
+        pctx.strokeStyle = hexA(hex, rand(0.45, 0.65));
+        pctx.lineWidth = rand(0.10, 0.16)*R.w;
+        pctx.lineCap = 'round';
+        pctx.beginPath();
+        pctx.arc(jcx, jcy, jr, ja0-jdA/2, ja0+jdA/2);
+        pctx.stroke();
+        // coverage: approximate the stroke by discs along the true band
+        for(let k=0;k<4;k++){
+          const a = clampA(ac - dA/2 + dA*k/3);
+          addDisc(band, R.cx+Math.cos(a)*rr, R.cy+Math.sin(a)*rr, 0.11*R.w);
+        }
+      }
+    }
+    pctx.restore();
+
+    // 4) adult mode: occasionally a single tiny dot of a neighbouring colour
+    if(mode.nbProb && level>=2 && Math.random() < mode.nbProb){
+      const nb = band + (Math.random()<0.5 ? -1 : 1);
+      if(nb>=0 && nb<=4 && !flooded[nb]){
+        const a = clampA(phi + rand(-halfAng*0.5, halfAng*0.5));
+        const rr = R.r0 + nb*R.w + R.w*rand(0.25, 0.75);
+        const bx = R.cx + Math.cos(a)*rr, by = R.cy + Math.sin(a)*rr;
+        pctx.save(); bandPath(pctx, nb); pctx.clip();
+        blob(pctx, bx, by, 0.12*R.w, COLORS[R.perm[nb]].hex, 0.55);
+        pctx.restore();
+        addDisc(nb, bx, by, 0.12*R.w);
+      }
+    }
+
+    updateCoverage();
+    render();
+  }
+
+  // ---------- coverage & ending ----------
+  function updateCoverage(){
+    for(let b=0;b<5;b++){
+      const ds = discs[b];
+      for(const p of samples[b]){
+        if(p.cov) continue;
+        for(const d of ds){
+          const rr = d.r*1.1;
+          if((p.x-d.x)*(p.x-d.x)+(p.y-d.y)*(p.y-d.y) < rr*rr){ p.cov = true; break; }
+        }
+      }
+    }
+    checkFloods();
+  }
+  function coverage(b){
+    let c=0; for(const p of samples[b]) if(p.cov) c++;
+    return c/samples[b].length;
+  }
+  // a band floods when it is essentially identified: either about half
+  // filled in, or its splashes span most of its visible length
+  function binFrac(b){
+    let c = 0;
+    for(const bin of paintBins[b]) if(binsOcc[b].has(bin)) c++;
+    return c / binsOcc[b].size;
+  }
+  function checkFloods(){
+    let changed = true;
+    while(changed){
+      changed = false;
+      const geometryKnown = flooded.some(f=>f);
+      const nLeft = flooded.filter(f=>!f).length;
+      for(let b=0;b<5;b++){
+        if(flooded[b]) continue;
+        const needHits = (nLeft === 1) ? 1 : mode.hitsRule;
+        if(coverage(b) >= mode.covT || binFrac(b) >= mode.binT ||
+           (geometryKnown && correctHits[b] >= needHits)){ floodBand(b); changed = true; }
+      }
+    }
+  }
+  function floodBand(b){
+    flooded[b] = true;
+    floodMsg = COLORS[R.perm[b]].name;
+    // golden bonus: the fewer touches since the last flood, the bigger
+    const gap = touches - lastFloodTouch;
+    lastFloodTouch = touches;
+    const bonus = mode.bonus(gap);
+    score += bonus;
+    floatText(lastTouch.x + rand(-20,20), lastTouch.y - 26, '+'+bonus+' ✨', '#e6a817');
+    for(const p of samples[b]) p.cov = true;
+    // wipe the blobby paint in this band, then one uniform wash
+    pctx.save();
+    bandPath(pctx, b); pctx.clip();
+    pctx.clearRect(0,0,S,S);
+    pctx.restore();
+    pctx.save();
+    pctx.filter = 'blur(1.2px)';
+    pctx.globalAlpha = 0.85;
+    pctx.fillStyle = COLORS[R.perm[b]].hex;
+    bandPath(pctx, b); pctx.fill();
+    pctx.restore();
+  }
+  function checkDone(){
+    return flooded.every(f=>f);
+  }
+
+  // ---------- rendering ----------
+  function drawBloom(){
+    bctx.clearRect(0,0,S,S);
+    bctx.save();
+    bctx.filter = 'blur(1.5px)';
+    for(let b=0;b<5;b++){
+      bctx.fillStyle = COLORS[R.perm[b]].hex;
+      bandPath(bctx, b);
+      bctx.fill();
+    }
+    bctx.restore();
+  }
+
+  function render(){
+    ctx.clearRect(0,0,S,S);
+    ctx.drawImage(paint, 0,0, S,S);
+    if(bloomAlpha > 0){
+      ctx.save(); ctx.globalAlpha = bloomAlpha;
+      ctx.drawImage(bloom, 0,0, S,S);
+      ctx.restore();
+    }
+  }
+
+  function startBloom(){
+    over = true;
+    // rainbow-complete fanfare, bigger for quicker games
+    score += mode.fanfare(touches);
+    scoreEl.textContent = score;
+    drawBloom();
+    if(reduceMotion){ bloomAlpha = 0.95; render(); showEnd(); return; }
+    const t0 = performance.now();
+    (function anim(t){
+      bloomAlpha = Math.min((t-t0)/1800, 0.95);
+      render();
+      if(bloomAlpha < 0.95) requestAnimationFrame(anim);
+      else setTimeout(showEnd, 700);
+    })(t0);
+    // sparkles
+    for(let i=0;i<14;i++){
+      setTimeout(()=>{
+        const s = document.createElement('div');
+        s.className='sparkle'; s.textContent = ['✨','⭐','🌟'][randi(3)];
+        s.style.left = rand(8,92)+'%';
+        s.style.top = rand(15,85)+'%';
+        wrap.appendChild(s);
+        setTimeout(()=>s.remove(), 2700);
+      }, i*140);
+    }
+  }
+
+  function showEnd(){
+    document.getElementById('endStats').innerHTML =
+      `<span>${touches}</span> touches &nbsp;·&nbsp; <span>${score}</span> points`;
+    ending.style.display = 'flex';
+  }
+
+  // ---------- feedback ----------
+  function floatText(px, py, txt, color){
+    if(reduceMotion) return;
+    const f = document.createElement('div');
+    f.className = 'float'; f.textContent = txt;
+    f.style.color = color;
+    f.style.left = (px / S * 100)+'%';
+    f.style.top = (py / S * 100)+'%';
+    wrap.appendChild(f);
+    setTimeout(()=>f.remove(), 1200);
+  }
+
+  function ripple(px, py){
+    // brief soft grey ripple on white, drawn on main canvas only
+    if(reduceMotion) return;
+    const t0 = performance.now();
+    (function anim(t){
+      const u = (t-t0)/450;
+      render();
+      if(u>=1 || over) return;
+      ctx.save();
+      ctx.globalAlpha = 0.25*(1-u);
+      ctx.strokeStyle = '#b9b3c9';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(px, py, 6 + u*26, 0, TAU); ctx.stroke();
+      ctx.restore();
+      requestAnimationFrame(anim);
+    })(t0);
+  }
+
+  // ---------- interaction ----------
+  function onTap(px, py){
+    if(over) return;
+    touches++; touchesEl.textContent = touches;
+    lastTouch = {x:px, y:py};
+    const band = bandAt(px, py);
+    if(band < 0){
+      // white sky — a miss too
+      streak = 0;
+      score = Math.max(0, score-1);
+      floatText(px, py, '−1', '#8d86a3');
+      ripple(px, py);
+      hintEl.textContent = 'just white sky there…';
+    } else if(R.perm[band] === selected){
+      // correct!
+      correctHits[band]++;
+      streak = Math.min(streak+1, 5);
+      const level = Math.min(corrects, 5);
+      corrects++;
+      score += streak;
+      floatText(px, py, '+'+streak, COLORS[selected].hex);
+      reveal(band, px, py, level);
+      hintEl.textContent = ['a splash!','more paint!','a big sweep!','the rainbow is coming!','nearly there!','one more brush of colour!'][level];
+    } else {
+      // wrong colour — but you found the rainbow! no penalty, small reveal
+      streak = 0;
+      reveal(band, px, py, 0);
+      hintEl.textContent = 'ooh — a different colour lives there';
+    }
+    scoreEl.textContent = score;
+    if(floodMsg){
+      hintEl.textContent = 'the ' + floodMsg + ' band is complete! ✨';
+      floodMsg = null;
+    }
+    if(checkDone()) startBloom();
+  }
+
+  function eventPoint(e){
+    const rect = canvas.getBoundingClientRect();
+    const t = e.touches ? e.touches[0] : e;
+    return [ (t.clientX-rect.left)/rect.width*S, (t.clientY-rect.top)/rect.height*S ];
+  }
+  canvas.addEventListener('pointerdown', e=>{
+    e.preventDefault();
+    const [x,y] = eventPoint(e);
+    onTap(x,y);
+  });
+
+  // ---------- palette ----------
+  function buildPalette(){
+    paletteEl.innerHTML = '';
+    COLORS.forEach((c,i)=>{
+      const b = document.createElement('button');
+      b.className = 'swatch' + (i===selected ? ' sel' : '');
+      b.style.background = `radial-gradient(circle at 35% 30%, #ffffff88, transparent 45%), ${c.hex}`;
+      b.setAttribute('aria-label', c.name);
+      b.addEventListener('click', ()=>{
+        selected = i;
+        [...paletteEl.children].forEach((el,k)=>el.classList.toggle('sel', k===i));
+      });
+      paletteEl.appendChild(b);
+    });
+  }
+
+  // ---------- game lifecycle ----------
+  function newGame(m){
+    if(m) mode = m;
+    sizeCanvases();
+    makeRainbow();
+    discs = [[],[],[],[],[]];
+    paintBins = [new Set(),new Set(),new Set(),new Set(),new Set()];
+    flooded = [false,false,false,false,false];
+    floodMsg = null;
+    correctHits = [0,0,0,0,0];
+    pctx.clearRect(0,0,S,S);
+    touches = 0; score = 0; streak = 0; corrects = 0;
+    over = false; bloomAlpha = 0;
+    lastFloodTouch = 0;
+    touchesEl.textContent = 0; scoreEl.textContent = 0;
+    // the sky starts completely white — the first splash must be found
+    selected = randi(5);
+    buildPalette();
+    hintEl.textContent = 'pick a colour, then touch the sky';
+    render();
+  }
+
+  document.getElementById('playBtn').addEventListener('click', ()=>{
+    landing.style.display = 'none';
+    gameEl.style.display = 'flex';
+    newGame(MODES.kid);
+  });
+  const adultBtn = document.getElementById('adultBtn');
+  if(adultBtn) adultBtn.addEventListener('click', ()=>{
+    landing.style.display = 'none';
+    gameEl.style.display = 'flex';
+    newGame(MODES.adult);
+  });
+  document.getElementById('againBtn').addEventListener('click', ()=>{
+    ending.style.display = 'none';
+    newGame();
+  });
+
+  window.addEventListener('resize', ()=>{
+    if(gameEl.style.display === 'flex' && !over){
+      // re-render only; geometry is in logical units tied to S, so avoid resizing mid-game
+    }
+  });
+})();
+</script>
+</body>
+</html>
